@@ -15,7 +15,7 @@ test('every calendar module exposes independent colors and native/custom heading
     for(const id of ['heading_color','text_color'])assert.equal(find(id)?.type,'color');
     assert.equal(find('heading_font')?.type,'font_picker');
     assert.equal(find('custom_heading_font_url')?.type,'url');
-    assert.deepEqual(find('heading_font_source')?.options.map(o=>o.value),['inherit','shopify','custom']);
+    assert.deepEqual(find('heading_font_source')?.options.map(o=>o.value),type==='advent-hero'?['inherit','shopify','custom','verdana']:['inherit','shopify','custom']);
     const ids=schema.settings.filter(s=>s.id).map(s=>s.id);assert.equal(new Set(ids).size,ids.length);
   }
 });
