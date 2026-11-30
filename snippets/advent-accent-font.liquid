@@ -23,6 +23,9 @@
   <style>[data-advent-style="{{ section.id }}"] { --advent-accent-font: "{{ accent_family }}", "Advent Dry", cursive; --advent-accent-weight: {{ accent_weight }}; }</style>
 {%- elsif accent_choice == 'heading' -%}
   <style>[data-advent-style="{{ section.id }}"] { --advent-accent-font: var(--advent-heading-font, inherit); --advent-accent-weight: var(--advent-heading-weight, 700); }</style>
+{%- elsif accent_choice == 'verdana' or accent_choice == 'verdana_bold' -%}
+  {%- if accent_choice == 'verdana_bold' -%}{%- assign verdana_weight = 700 -%}{%- assign verdana_scale = 0.8 -%}{%- else -%}{%- assign verdana_weight = 400 -%}{%- assign verdana_scale = 0.9 -%}{%- endif -%}
+  <style>[data-advent-style="{{ section.id }}"] { --advent-accent-font: "Verdana", Geneva, Tahoma, sans-serif; --advent-accent-weight: {{ verdana_weight }}; --advent-accent-scale: {{ verdana_scale }}; }</style>
 {%- elsif accent_choice == 'dry' -%}
   <style>[data-advent-style="{{ section.id }}"] { --advent-accent-font: "Advent Dry", "Work Sans", sans-serif; --advent-accent-weight: 400; }</style>
 {%- endif -%}

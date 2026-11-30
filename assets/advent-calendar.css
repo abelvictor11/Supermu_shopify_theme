@@ -43,7 +43,7 @@
 }
 .advent__hero-copy { position: relative; z-index: 1; padding: 20px 0; animation: advent-print-in 480ms var(--advent-ease-out) both; }
 .advent .advent__hero h1 { font-size: clamp(38px, 4.2vw, 60px); line-height: var(--advent-heading-line-height, var(--advent-heading-leading, 1.08)); font-weight: var(--advent-heading-weight, 700); letter-spacing: -.04em; max-width: 13ch; text-wrap: balance; }
-.advent__hero h1 .advent__title-accent { font-family: var(--advent-accent-font, "Advent Dry", "Work Sans", sans-serif); font-size: 1.35em; font-weight: var(--advent-accent-weight, 400); color: var(--advent-heading-accent, var(--advent-paper)); display: block; margin-top: var(--advent-accent-gap, 14px); line-height: var(--advent-heading-line-height, inherit); letter-spacing: 0; }
+.advent__hero h1 .advent__title-accent { font-family: var(--advent-accent-font, "Advent Dry", "Work Sans", sans-serif); font-size: calc(1.35em * var(--advent-accent-scale, 1)); font-weight: var(--advent-accent-weight, 400); color: var(--advent-heading-accent, var(--advent-paper)); display: block; margin-top: var(--advent-accent-gap, 14px); line-height: var(--advent-heading-line-height, inherit); letter-spacing: 0; }
 .advent .advent__intro { max-width: 40ch; font-size: 16px; line-height: 1.55; margin-top: 22px; color: var(--advent-text-color, #19080d); }
 .advent .advent__cta { display: inline-flex; align-items: center; justify-content: space-between; gap: 28px; min-height: 54px; padding: 14px 24px; background: var(--advent-button-background, var(--advent-paper)); color: var(--advent-button-text, var(--advent-ink)); border: var(--advent-button-border-width, 0px) solid var(--advent-button-border-color, currentColor); border-radius: var(--advent-button-radius, 6px); text-decoration: none; font-size: 16px; font-weight: 650; cursor: pointer; transition: background-color .2s, color .2s; }
 .advent .advent__cta:hover { background: var(--advent-button-hover, var(--advent-gold)); color: var(--advent-button-text, var(--advent-ink)); }
@@ -332,7 +332,7 @@
 .advent__hero--stage .advent__eyebrow { grid-area: top; justify-self: start; margin: 0; z-index: 2; }
 .advent .advent__hero--stage h1 { grid-area: title; z-index: 2; align-self: center; display: grid; max-width: none; margin-top: clamp(8px, 2vw, 24px); font-size: clamp(20px, 2.2vw, 32px); line-height: 1.1; letter-spacing: -.01em; font-weight: 500; text-align: center; }
 .advent__hero--stage h1 > .advent__title-ink:first-child { justify-self: start; margin-left: clamp(0px, 9vw, 150px); }
-.advent .advent__hero--stage h1 .advent__title-accent { justify-self: center; width: auto; margin-top: clamp(-12px, -.6vw, -4px); font-size: clamp(110px, 17vw, 260px); line-height: .9; overflow-wrap: normal; white-space: nowrap; text-shadow: 0 6px 30px #5a000a59; }
+.advent .advent__hero--stage h1 .advent__title-accent { justify-self: center; width: auto; margin-top: clamp(-12px, -.6vw, -4px); font-size: calc(clamp(110px, 17vw, 260px) * var(--advent-accent-scale, 1)); line-height: .9; overflow-wrap: normal; white-space: nowrap; text-shadow: 0 6px 30px #5a000a59; }
 .advent__hero--stage .advent__swash { display: none; }
 .advent__hero--stage .advent__intro { grid-area: side; z-index: 2; justify-self: end; align-self: end; max-width: 30ch; margin: 0; font-size: 15px; }
 .advent__hero--stage .advent__cta { grid-area: cta; z-index: 2; justify-self: start; align-self: end; margin: 0 !important; }
@@ -356,7 +356,7 @@
   .advent .advent__hero--stage { min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "top" "title" "image" "side" "cta"; row-gap: 16px; }
   .advent .advent__hero--stage h1 { margin-top: 4px; }
   .advent__hero--stage h1 > .advent__title-ink:first-child { margin-left: 0; }
-  .advent .advent__hero--stage h1 .advent__title-accent { font-size: clamp(56px, 19vw, 140px); }
+  .advent .advent__hero--stage h1 .advent__title-accent { font-size: calc(clamp(56px, 19vw, 140px) * var(--advent-accent-scale, 1)); }
   .advent__hero--stage .advent__hero-image { display: block; grid-area: image; height: clamp(260px, 72vw, 380px); margin: -56px 0 0; }
   .advent__hero--stage .advent__intro { justify-self: start; }
   .advent .advent__closing--card { grid-template-columns: minmax(0, 1fr); grid-template-areas: "media" "copy"; }
