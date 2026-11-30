@@ -184,3 +184,18 @@ test('hero title can use Verdana without loading a font file, and the accent kee
   const styles=[...hero.querySelectorAll('style')].map(s=>s.textContent).join('\n');
   assert.ok(styles.lastIndexOf('--advent-accent-font: "Kaushan Script"')>styles.lastIndexOf('--advent-accent-font: var(--advent-heading-font)'));
 });
+
+test('accent word can use Verdana or Verdana bold, scaled down so the wider letters still fit', async () => {
+  const values=setting('advent-hero','accent_font').options.map(o=>o.value);
+  assert.ok(values.includes('verdana') && values.includes('verdana_bold'));
+  for (const [choice,weight,scale] of [['verdana','400','0.9'],['verdana_bold','700','0.8']]) {
+    const dom=new JSDOM(await renderLanding({sectionSettings:{calendar_hero:{accent_font:choice}}}));
+    const hero=dom.window.document.querySelector('[data-advent-style="calendar_hero"]');
+    const v=key=>dom.window.getComputedStyle(hero).getPropertyValue(key).trim();
+    assert.equal(v('--advent-accent-font'),'"Verdana", Geneva, Tahoma, sans-serif');
+    assert.equal(v('--advent-accent-weight'),weight);
+    assert.equal(v('--advent-accent-scale'),scale);
+    assert.equal(hero.querySelector('link[href*="fonts.googleapis.com"]'),null);
+  }
+  assert.match(fs.readFileSync(path.join(root,'assets/advent-calendar.css'),'utf8'),/calc\(clamp\(56px, 19vw, 140px\) \* var\(--advent-accent-scale, 1\)\)/);
+});
