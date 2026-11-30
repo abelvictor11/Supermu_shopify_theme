@@ -172,3 +172,15 @@ test('closing button can link to a collection or page instead of the calendar an
   assert.equal(anchor.getAttribute('href'),'#AdventCalendar-calendar');
   assert.ok(anchor.hasAttribute('data-advent-calendar-link'));
 });
+
+test('hero title can use Verdana without loading a font file, and the accent keeps its own font', async () => {
+  assert.ok(setting('advent-hero','heading_font_source').options.some(o=>o.value==='verdana'));
+  const dom=new JSDOM(await renderLanding({sectionSettings:{calendar_hero:{heading_font_source:'verdana',custom_heading_font_weight:'400'}}}));
+  const hero=dom.window.document.querySelector('[data-advent-style="calendar_hero"]');
+  const v=key=>dom.window.getComputedStyle(hero).getPropertyValue(key).trim();
+  assert.equal(v('--advent-heading-font'),'"Verdana", Geneva, Tahoma, sans-serif');
+  assert.equal(v('--advent-heading-weight'),'400');
+  assert.doesNotMatch(hero.innerHTML,/@font-face/);
+  const styles=[...hero.querySelectorAll('style')].map(s=>s.textContent).join('\n');
+  assert.ok(styles.lastIndexOf('--advent-accent-font: "Kaushan Script"')>styles.lastIndexOf('--advent-accent-font: var(--advent-heading-font)'));
+});
