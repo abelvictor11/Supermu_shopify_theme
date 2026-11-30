@@ -20,6 +20,8 @@
     assign render_font = true
   elsif selected_source == 'shopify' and font.family != blank
     assign render_font = true
+  elsif selected_source == 'verdana'
+    assign render_font = true
   endif
 %}
 {% if render_font %}
@@ -32,12 +34,16 @@
         font-style: normal;
         font-display: swap;
       }
-    {% else %}
+    {% elsif selected_source == 'shopify' %}
       {% unless font.system %}{{ font | font_face: font_display: 'swap' }}{% endunless %}
     {% endif %}
     [data-advent-style="{{ section.id }}"] {
       {% if selected_source == 'custom' %}
         --advent-{{ target }}-font: {{ family | json }}, "Work Sans", sans-serif;
+        --advent-{{ target }}-weight: {{ weight }};
+        --advent-{{ target }}-style: normal;
+      {% elsif selected_source == 'verdana' %}
+        --advent-{{ target }}-font: "Verdana", Geneva, Tahoma, sans-serif;
         --advent-{{ target }}-weight: {{ weight }};
         --advent-{{ target }}-style: normal;
       {% else %}
