@@ -81,7 +81,7 @@
     var byValue = Math.ceil(subtotal / block);
     // Tope por capacidad real: ~1 bolsa por cada `unitsPerBag` unidades de
     // mercancía. Evita que 1 producto caro pida muchas bolsas.
-    var unitsPerBag = Number(config.unitsPerBag) || 4;
+    var unitsPerBag = Number(config.unitsPerBag) || 2;
     var units = getMerchandiseCount(items, config);
     var byUnits = Math.ceil(units / unitsPerBag);
     // La cantidad final es la MENOR de ambas (deben cumplirse a la vez).
