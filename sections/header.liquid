@@ -2154,7 +2154,9 @@
 {% endif %}
 
 
-{%- if shop.permanent_domain == 'lavaquita33.myshopify.com' and section.settings.staging_location_stock_public_token != blank -%}
+{%- if shop.permanent_domain == 'lavaquita33.myshopify.com' -%}
+  {%- assign staging_stock_token = shop.metafields.custom.staging_location_stock_public_token.value | default: section.settings.staging_location_stock_public_token | strip -%}
+  {%- if staging_stock_token != blank -%}
     {%- assign warehouse_bag_handle = settings.plastic_bag_product_handle | default: 'bolsa-plastica' -%}
     <style>
         [data-js-product-button-dynamic-checkout] { display: none !important; }
@@ -2162,10 +2164,11 @@
     </style>
     <script
         src="{{ 'store-location-stock.js' | asset_url }}"
-        data-location-stock-token="{{ section.settings.staging_location_stock_public_token | strip | escape }}"
+        data-location-stock-token="{{ staging_stock_token | escape }}"
         {% if settings.plastic_bag_fee_enabled %}data-location-stock-bag-handle="{{ warehouse_bag_handle | escape }}"{% endif %}
         defer
     ></script>
+  {%- endif -%}
 {%- endif -%}
 
 {% schema %}
