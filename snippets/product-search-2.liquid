@@ -1,3 +1,5 @@
+{%- comment -%} Ocultar producto con tag 'Bolsa' (gestionado automáticamente) de los listados {%- endcomment -%}
+{%- unless product.tags contains 'Bolsa' -%}
 {% include 'global-variables' %}
 {% include 'product-res-variables' %}
 {%- assign image_size = '200x' -%}
@@ -28,3 +30,4 @@
         {%- endif -%}
     </div>
 </div>
+{%- endunless -%}
