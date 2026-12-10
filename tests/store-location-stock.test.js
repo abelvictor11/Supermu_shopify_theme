@@ -141,8 +141,10 @@ test('the rendered header includes the inventory script only on staging and only
   const integration = source.slice(source.lastIndexOf('{%- if shop.permanent_domain', end), end);
   const engine = new Liquid();
   engine.registerFilter('asset_url', (file) => '/assets/' + file);
-  const render = (host, token) => engine.parseAndRender(integration, {
-    shop: { permanent_domain: host },
+  const render = (host, token, storeToken) => engine.parseAndRender(integration, {
+    shop: { permanent_domain: host, metafields: { custom: {
+      staging_location_stock_public_token: { value: storeToken },
+    } } },
     section: { settings: { staging_location_stock_public_token: token } },
     settings: { plastic_bag_fee_enabled: true },
   });
@@ -151,4 +153,6 @@ test('the rendered header includes the inventory script only on staging and only
   assert.match(configured, /data-location-stock-bag-handle="bolsa-plastica"/);
   assert.equal((await render('lavaquita33.myshopify.com', '')).trim(), '');
   assert.equal((await render('supervaquitacol-2.myshopify.com', 'fixture-token')).trim(), '');
+  assert.match(await render('lavaquita33.myshopify.com', '', 'shop-config-token'), /data-location-stock-token="shop-config-token"/);
+  assert.equal((await render('supervaquitacol-2.myshopify.com', '', 'shop-config-token')).trim(), '');
 });
