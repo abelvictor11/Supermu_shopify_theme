@@ -84,7 +84,7 @@
     // Tope por capacidad real: ~1 bolsa por cada `unitsPerBag` unidades de
     // mercancía. Evita que 1 producto caro pida muchas bolsas.
     var unitsPerBag = Number(config.unitsPerBag);
-    if (!Number.isFinite(unitsPerBag) || unitsPerBag < 1) unitsPerBag = 4;
+    if (!Number.isFinite(unitsPerBag) || unitsPerBag < 1) unitsPerBag = 2;
     var byUnits = Math.ceil(units / unitsPerBag);
     // Dos bolsas mínimas; a partir de ahí deben cumplirse ambos criterios.
     return Math.max(2, Math.min(byValue, byUnits));

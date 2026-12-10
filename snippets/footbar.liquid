@@ -125,6 +125,7 @@
                             {%- endif -%}
                         {%- endif -%}
                         <div class="d-flex align-items-center py-4 ml-auto">
+                            {%- unless product.tags contains 'Bolsa' -%}
                             {%- if settings.product_footbar_show_quantity -%}
                                 <div class="footbar-product__quantity d-none d-lg-block ml-auto mr-15">
                                     {% render 'product-get-quantity' with quantity_type: 2 quantity_connect: 'footbar' %}
@@ -143,6 +144,7 @@
                                     </button>
                                 </div>
                             {%- endif -%}
+                            {%- endunless -%}
                         </div>
                     </div>
                 </div>

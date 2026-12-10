@@ -321,6 +321,11 @@
                 <textarea id="notes" form="{{ product_form_id }}" name="properties[{{ 'products.product.notes_label' | t }}]" placeholder="{{ 'products.product.notes_placeholder' | t }}" class="mb-0"></textarea>
             </div>
             {%- when 'buttons_quantity' -%}
+            {%- if product.tags contains 'Bolsa' -%}
+                <div class="product-page-info__field mb-20">
+                    <p class="m-0 text-muted">Este producto se agrega automáticamente a tu carrito según tu compra. No está disponible para compra directa.</p>
+                </div>
+            {%- else -%}
             {% capture cart_icon_name %}{{ settings.cart_icon | default: 'icon-theme-109' }}{% endcapture %}
             {%- if settings.product_info_button_layout != '3' and settings.product_info_show_quantity-%}
                 <div class="product-page-info__quantity product-page-info__field mb-20{% if centered %} product-page-info__section--max-width mx-md-auto{% endif %}" {{ block.shopify_attributes }}>
@@ -346,6 +351,7 @@
             {% endcapture %}
             <select name="selling_plan"{% unless settings.product_info_show_selling_plan and has_selling_plan %} class="d-none"{% endunless %}>{{ selling_plan_html }}</select>
             {% include 'product-page-get-buttons' with product_form_id: product_form_id %}
+            {%- endif -%}
             {%- when 'free_shipping' -%}
             {%- if settings.cart_show_free_shipping -%}
                 <div class="product-page-info__free-shipping mb-40" {{ block.shopify_attributes }}>
