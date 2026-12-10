@@ -30,30 +30,47 @@ test('subtotal elegible usa precios originales y excluye la bolsa', () => {
   assert.equal(Bag.getEligibleSubtotal([merch(1, 5000000), bag(7)], config), 5000000);
 });
 
-// ---- fórmula: min(ceil(valor/40k), ceil(uds/2)) — TABLA DE CASOS ----
-test('cantidad = min(por valor, por unidades) — tabla de casos', () => {
+// ---- fórmula: max(2, min(ceil(valor/40k), ceil(uds/2))) ----
+test('cantidad respeta mínimo de dos y crece solo por valor y unidades', () => {
   const cases = [
-    [merch(1, 16000000), 1],    // 1u  $160k   -> valor 4, ⌈1/2⌉=1 => 1
-    [merch(4, 16000000), 2],    // 4u  $160k   -> valor 4, ⌈4/2⌉=2 => 2
-    [merch(5, 16000000), 3],    // 5u  $160k   -> valor 4, ⌈5/2⌉=3 => 3
-    [merch(8, 16000000), 4],    // 8u  $160k   -> valor 4, ⌈8/2⌉=4 => 4
-    [merch(8, 21391000), 4],    // 8u  $213.910 (caso reportado) -> valor 6, ⌈8/2⌉=4 => 4
-    [merch(20, 8000000), 2],    // 20u $80k    -> valor 2, ⌈20/2⌉=10 => 2
-    [merch(2, 2000000), 1],     // 2u  $20k    -> valor 1, ⌈2/2⌉=1 => 1
+    [merch(1, 16000000), 2],   // mínimo, no 2 bolsas adicionales
+    [merch(4, 16000000), 2],
+    [merch(5, 16000000), 3],
+    [merch(5, 12272000), 3],   // cinco productos de la captura, sin bolsa
+    [merch(8, 16000000), 4],
+    [merch(8, 21391000), 4],
+    [merch(20, 8000000), 2],
+    [merch(2, 2000000), 2],
+    [merch(4, 8000000), 2],    // fronteras exactas
+    [merch(5, 8000000), 2],    // unidades suficientes, valor insuficiente
+    [merch(4, 8000100), 2],    // valor suficiente, unidades insuficientes
+    [merch(5, 8000100), 3],
+    [merch(12, 12000000), 3],
+    [merch(13, 12000100), 4],
   ];
   for (const [item, exp] of cases) {
     assert.equal(Bag.getExpectedQuantity([item], config), exp, `caso ${item.quantity}u/${item.original_line_price}`);
   }
 });
 test('el tope por unidades evita que 1 producto caro pida muchas bolsas', () => {
-  assert.equal(Bag.getExpectedQuantity([merch(1, 20000000)], config), 1); // 1u $200k => 1
+  assert.equal(Bag.getExpectedQuantity([merch(1, 20000000)], config), 2);
 });
 test('carrito vacío => 0 bolsas', () => {
   assert.equal(Bag.getExpectedQuantity([], config), 0);
 });
-test('cualquier carrito no vacío lleva al menos 1 bolsa (incluso < $40k)', () => {
-  assert.equal(Bag.getExpectedQuantity([merch(1, 100)], config), 1);      // $1
-  assert.equal(Bag.getExpectedQuantity([merch(2, 2000000)], config), 1);  // $20k
+test('mercancía gratuita conserva el mínimo y una línea de cantidad cero no lo activa', () => {
+  assert.equal(Bag.getExpectedQuantity([merch(1, 0)], config), 2);
+  assert.equal(Bag.getExpectedQuantity([merch(0, 0), bag(2)], config), 0);
+});
+test('configuración numérica inválida usa los valores seguros de 40.000 COP y 2 unidades', () => {
+  for (const invalid of [-1, 0, Infinity, 'incorrecto']) {
+    const cfg = {...config, blockSize: invalid, unitsPerBag: invalid};
+    assert.equal(Bag.getExpectedQuantity([merch(5, 16000000)], cfg), 3);
+  }
+});
+test('cualquier carrito con mercancía lleva al menos 2 bolsas (incluso < $40k)', () => {
+  assert.equal(Bag.getExpectedQuantity([merch(1, 100)], config), 2);
+  assert.equal(Bag.getExpectedQuantity([merch(2, 2000000)], config), 2);
 });
 test('la bolsa se excluye del cálculo (valor y unidades)', () => {
   // 8u mercancía $160k + 7 bolsas: min(valor 4, ⌈8/2⌉=4) = 4
@@ -111,5 +128,5 @@ test('16 productos grandes y 15 bolsas existentes: tope por unidades = ⌈16/2�
   assert.deepEqual(Bag.getSyncAction(items, config), { op: 'update', quantity: 8 });
 });
 test('al disminuir la mercancía se reducen las bolsas', () => {
-  assert.deepEqual(Bag.getSyncAction([line(1, 10, 1, 4000000), line(99, 999, 40, 800000)], config), { op: 'update', quantity: 1 });
+  assert.deepEqual(Bag.getSyncAction([line(1, 10, 1, 4000000), line(99, 999, 40, 800000)], config), { op: 'update', quantity: 2 });
 });

@@ -119,7 +119,7 @@
                           {%- if is_plastic_bag -%}
                           <div>
                             <strong>{{ settings.plastic_bag_label | default: 'Bolsa plástica obligatoria' }}</strong>
-                            <p class="mb-0 text-muted" style="font-size:.85em">{{ settings.plastic_bag_help | default: '1 bolsa por cada $40.000 o fracción' }}</p>
+                            <p class="mb-0 text-muted" style="font-size:.85em">Mínimo 2 bolsas por pedido. {{ settings.plastic_bag_help | default: 'Cantidad adicional según valor y unidades.' }}</p>
                           </div>
                           {%- else -%}
                           <div>
@@ -192,6 +192,7 @@
                                   name="updates[]"
                                   value="{{ display_quantity }}"
                                   class="form-control quantity-input"
+                                  data-cart-line-key="{{ item.key | escape }}"
                                   min="1"
                                   {% if _item_limits_enabled %}max="{{ item_cart_max }}"{% endif %}
                                   onkeydown="return event.keyCode === 8 || event.keyCode === 46 || (event.keyCode >= 48 && event.keyCode <= 57) || (event.keyCode >= 96 && event.keyCode <= 105)"

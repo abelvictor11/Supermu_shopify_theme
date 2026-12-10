@@ -248,20 +248,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.log('[Instant Cart] Added successfully:', data);
                 
                 // Actualizar contador del carrito
-                const cartResponse = await fetch('/cart.js');
+                const cartUrl = (window.theme && theme.routes && theme.routes.cart_url) || '/cart';
+                const controller = window.theme && theme.Cart;
+                const version = controller && controller.beginDataRequest();
+                const cartResponse = await fetch(cartUrl + '.js', {cache: 'no-store'});
+                if (!cartResponse.ok) throw new Error('Cart HTTP ' + cartResponse.status);
                 const cart = await cartResponse.json();
-                
-                // Actualizar contador mobile (TODOS: header normal + clon del sticky header)
-                document.querySelectorAll('[data-js-cart-count-mobile]').forEach(function (el) {
-                    el.textContent = cart.item_count;
-                    el.setAttribute('data-js-cart-count-mobile', cart.item_count);
-                });
-                
-                // Actualizar contador desktop (TODOS: header normal + clon del sticky header)
-                document.querySelectorAll('[data-js-cart-count-desktop]').forEach(function (el) {
-                    el.textContent = el.textContent.replace(/\d+/, cart.item_count);
-                    el.setAttribute('data-js-cart-count-desktop', cart.item_count);
-                });
+                if (!cart || !Array.isArray(cart.items)) throw new Error('Invalid cart response');
+                // El controlador es el único publicador del contador (sin bolsas).
+                if (controller) controller.setCurrentData(cart, version);
                 
                 // Disparar evento de actualización del carrito para otros scripts del tema
                 document.dispatchEvent(new CustomEvent('cart:updated', { 
@@ -274,7 +269,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     quantityWrapper.setAttribute('data-cart-quantity', quantity);
                 }
                 
-                console.log('[Instant Cart] Cart counter updated:', cart.item_count);
+                console.log('[Instant Cart] Cart state synchronized');
                 return true;
             } else {
                 const errorData = await response.json();
@@ -314,20 +309,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.log('[Instant Cart] Quantity changed successfully');
                 
                 // Actualizar contador del carrito
-                const cartResponse = await fetch('/cart.js');
+                const cartUrl = (window.theme && theme.routes && theme.routes.cart_url) || '/cart';
+                const controller = window.theme && theme.Cart;
+                const version = controller && controller.beginDataRequest();
+                const cartResponse = await fetch(cartUrl + '.js', {cache: 'no-store'});
+                if (!cartResponse.ok) throw new Error('Cart HTTP ' + cartResponse.status);
                 const cart = await cartResponse.json();
-                
-                // Actualizar contador mobile (TODOS: header normal + clon del sticky header)
-                document.querySelectorAll('[data-js-cart-count-mobile]').forEach(function (el) {
-                    el.textContent = cart.item_count;
-                    el.setAttribute('data-js-cart-count-mobile', cart.item_count);
-                });
-                
-                // Actualizar contador desktop (TODOS: header normal + clon del sticky header)
-                document.querySelectorAll('[data-js-cart-count-desktop]').forEach(function (el) {
-                    el.textContent = el.textContent.replace(/\d+/, cart.item_count);
-                    el.setAttribute('data-js-cart-count-desktop', cart.item_count);
-                });
+                if (!cart || !Array.isArray(cart.items)) throw new Error('Invalid cart response');
+                // El controlador es el único publicador del contador (sin bolsas).
+                if (controller) controller.setCurrentData(cart, version);
                 
                 // Disparar evento de actualización del carrito
                 document.dispatchEvent(new CustomEvent('cart:updated', { 
@@ -340,7 +330,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     quantityWrapper.setAttribute('data-cart-quantity', newQuantity);
                 }
                 
-                console.log('[Instant Cart] Cart counter updated:', cart.item_count);
+                console.log('[Instant Cart] Cart state synchronized');
                 return true;
             }
         } catch (error) {
