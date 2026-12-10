@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const Bag = require('../assets/plastic-bag-cart.js');
 
 // Montos en centavos (COP × 100): bolsa 200 COP = 20000; bloque 40.000 COP = 4000000.
-// unitsPerBag por defecto = 4 (1 bolsa por cada 4 unidades de mercancía).
-const config = { enabled: true, productId: 99, variantId: 999, unitPrice: 20000, blockSize: 4000000 };
+// unitsPerBag por defecto = 2 (1 bolsa por cada 2 unidades de mercancía).
+const config = { enabled: true, productId: 99, variantId: 999, unitPrice: 20000, blockSize: 4000000, unitsPerBag: 2 };
 const line = (productId, variantId, quantity, originalLinePrice) => ({
   product_id: productId, variant_id: variantId, quantity, original_line_price: originalLinePrice
 });
@@ -30,15 +30,16 @@ test('subtotal elegible usa precios originales y excluye la bolsa', () => {
   assert.equal(Bag.getEligibleSubtotal([merch(1, 5000000), bag(7)], config), 5000000);
 });
 
-// ---- fórmula: min(ceil(valor/40k), ceil(uds/4)) — TABLA DEL CLIENTE ----
+// ---- fórmula: min(ceil(valor/40k), ceil(uds/2)) — TABLA DE CASOS ----
 test('cantidad = min(por valor, por unidades) — tabla de casos', () => {
   const cases = [
-    [merch(1, 16000000), 1],   // 1u  $160k -> valor 4, uds 1 => 1
-    [merch(4, 16000000), 1],   // 4u  $160k -> valor 4, uds 1 => 1
-    [merch(5, 16000000), 2],   // 5u  $160k -> valor 4, uds 2 => 2
-    [merch(8, 16000000), 2],   // 8u  $160k -> valor 4, uds 2 => 2
-    [merch(20, 8000000), 2],   // 20u $80k  -> valor 2, uds 5 => 2
-    [merch(2, 2000000), 1],    // 2u  $20k  -> valor 1, uds 1 => 1
+    [merch(1, 16000000), 1],    // 1u  $160k   -> valor 4, ⌈1/2⌉=1 => 1
+    [merch(4, 16000000), 2],    // 4u  $160k   -> valor 4, ⌈4/2⌉=2 => 2
+    [merch(5, 16000000), 3],    // 5u  $160k   -> valor 4, ⌈5/2⌉=3 => 3
+    [merch(8, 16000000), 4],    // 8u  $160k   -> valor 4, ⌈8/2⌉=4 => 4
+    [merch(8, 21391000), 4],    // 8u  $213.910 (caso reportado) -> valor 6, ⌈8/2⌉=4 => 4
+    [merch(20, 8000000), 2],    // 20u $80k    -> valor 2, ⌈20/2⌉=10 => 2
+    [merch(2, 2000000), 1],     // 2u  $20k    -> valor 1, ⌈2/2⌉=1 => 1
   ];
   for (const [item, exp] of cases) {
     assert.equal(Bag.getExpectedQuantity([item], config), exp, `caso ${item.quantity}u/${item.original_line_price}`);
@@ -55,12 +56,13 @@ test('cualquier carrito no vacío lleva al menos 1 bolsa (incluso < $40k)', () =
   assert.equal(Bag.getExpectedQuantity([merch(2, 2000000)], config), 1);  // $20k
 });
 test('la bolsa se excluye del cálculo (valor y unidades)', () => {
-  assert.equal(Bag.getExpectedQuantity([merch(8, 16000000), bag(7)], config), 2);
+  // 8u mercancía $160k + 7 bolsas: min(valor 4, ⌈8/2⌉=4) = 4
+  assert.equal(Bag.getExpectedQuantity([merch(8, 16000000), bag(7)], config), 4);
 });
 test('unitsPerBag configurable', () => {
-  const cfg2 = Object.assign({}, config, { unitsPerBag: 2 });
-  // 5u $160k con 1 bolsa por cada 2 uds: valor 4, uds ceil(5/2)=3 => 3
-  assert.equal(Bag.getExpectedQuantity([merch(5, 16000000)], cfg2), 3);
+  const cfg4 = Object.assign({}, config, { unitsPerBag: 4 });
+  // 8u $160k con 1 bolsa por cada 4 uds: valor 4, ⌈8/4⌉=2 => 2
+  assert.equal(Bag.getExpectedQuantity([merch(8, 16000000)], cfg4), 2);
 });
 
 // ---- getBagState ----
@@ -97,15 +99,16 @@ test('sync: función desactivada => none', () => {
   assert.deepEqual(Bag.getSyncAction([merch(8, 6000000)], off), { op: 'none', quantity: 0 });
 });
 
-test('6 productos grandes y 2 bolsas existentes: tope por unidades = 2', () => {
+test('6 productos grandes: tope por unidades = ⌈6/2⌉ = 3', () => {
   const items = Array.from({ length: 6 }, (_, i) => line(i + 1, i + 10, 1, 10000000));
-  items.push(line(99, 999, 2, 40000));
-  assert.deepEqual(Bag.getSyncAction(items, config), { op: 'none', quantity: 2 });
+  items.push(line(99, 999, 3, 60000));
+  // valor ⌈60000000/4000000⌉=15, unidades ⌈6/2⌉=3 => 3
+  assert.deepEqual(Bag.getSyncAction(items, config), { op: 'none', quantity: 3 });
 });
-test('16 productos grandes y 15 bolsas existentes: tope por unidades = 4', () => {
+test('16 productos grandes y 15 bolsas existentes: tope por unidades = ⌈16/2⌉ = 8', () => {
   const items = Array.from({ length: 16 }, (_, i) => line(i + 1, i + 10, 1, 10000000));
   items.push(line(99, 999, 15, 300000));
-  assert.deepEqual(Bag.getSyncAction(items, config), { op: 'update', quantity: 4 });
+  assert.deepEqual(Bag.getSyncAction(items, config), { op: 'update', quantity: 8 });
 });
 test('al disminuir la mercancía se reducen las bolsas', () => {
   assert.deepEqual(Bag.getSyncAction([line(1, 10, 1, 4000000), line(99, 999, 40, 800000)], config), { op: 'update', quantity: 1 });
