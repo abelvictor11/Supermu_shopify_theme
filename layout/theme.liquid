@@ -73,7 +73,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <script src="{{ 'coverage-barrios.js' | asset_url }}" defer></script>
 <script src="{{ 'store-selector.js' | asset_url }}" defer></script>
 
-{%- assign plastic_bag_handle = settings.plastic_bag_product_handle | default: 'bolsa-plastica' -%}
+{%- assign plastic_bag_handle = settings.plastic_bag_product.handle | default: settings.plastic_bag_product_handle | default: 'bolsa-plastica' -%}
 {%- if settings.plastic_bag_fee_enabled and all_products[plastic_bag_handle] != empty -%}
   <script src="{{ 'plastic-bag-cart.js' | asset_url }}" defer></script>
   <script src="{{ 'plastic-bag-sync.js' | asset_url }}" defer></script>

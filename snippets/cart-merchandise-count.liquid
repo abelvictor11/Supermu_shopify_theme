@@ -4,7 +4,7 @@
   Uso: {% render 'cart-merchandise-count' %}
 {%- endcomment -%}
 {%- if settings.plastic_bag_fee_enabled -%}
-  {%- assign _bag_handle = settings.plastic_bag_product_handle | default: 'bolsa-plastica' -%}
+  {%- assign _bag_handle = settings.plastic_bag_product.handle | default: settings.plastic_bag_product_handle | default: 'bolsa-plastica' -%}
   {%- assign _mc = 0 -%}
   {%- for _it in cart.items -%}
     {%- unless _it.product.handle == _bag_handle -%}

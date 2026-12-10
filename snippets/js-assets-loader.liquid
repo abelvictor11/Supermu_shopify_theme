@@ -215,7 +215,7 @@
                 cart_url: {{ routes.cart_url | json }},
                 predictive_search_url: '{{ routes.predictive_search_url }}'
             },
-            {%- assign plastic_bag_handle = settings.plastic_bag_product_handle | default: 'bolsa-plastica' -%}
+            {%- assign plastic_bag_handle = settings.plastic_bag_product.handle | default: settings.plastic_bag_product_handle | default: 'bolsa-plastica' -%}
             {%- assign plastic_bag_product = all_products[plastic_bag_handle] -%}
             {%- assign plastic_bag_variant = plastic_bag_product.selected_or_first_available_variant -%}
             plasticBag: {

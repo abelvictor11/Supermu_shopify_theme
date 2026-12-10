@@ -43,7 +43,7 @@
   {%- endif -%}
 {%- endif -%}
 {%- assign is_plastic_bag = false -%}
-{%- assign plastic_bag_handle = settings.plastic_bag_product_handle | default: 'bolsa-plastica' -%}
+{%- assign plastic_bag_handle = settings.plastic_bag_product.handle | default: settings.plastic_bag_product_handle | default: 'bolsa-plastica' -%}
 {%- if settings.plastic_bag_fee_enabled and item.product.handle == plastic_bag_handle -%}
   {%- assign is_plastic_bag = true -%}
 {%- endif -%}
