@@ -156,6 +156,8 @@ class WalmartStoreSelector {
       }
       if (this.selectedLocationId) {
         localStorage.setItem(this.LOCATION_KEY, this.selectedLocationId);
+      } else {
+        localStorage.removeItem(this.LOCATION_KEY);
       }
     } catch (e) {
       console.error('Error guardando datos:', e);
@@ -496,6 +498,7 @@ class WalmartStoreSelector {
 
   // ===== FILTRO DE INVENTARIO POR LOCATION (Fase 2) =====
   applyLocationFilter() {
+    if (window.StoreLocationStock) return;
     const locId = this.selectedLocationId;
     const items = document.querySelectorAll('product-item[data-available-locations], [data-available-locations].product-collection');
 
@@ -521,6 +524,7 @@ class WalmartStoreSelector {
   }
 
   observeProductGrid() {
+    if (window.StoreLocationStock) return;
     // Re-aplicar el filtro cuando se cargan productos por AJAX (filtros, paginación infinita)
     let scheduled = false;
     const observer = new MutationObserver(() => {

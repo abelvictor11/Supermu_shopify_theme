@@ -87,6 +87,23 @@ test('sync agrega dos bolsas, usa ruta localizada y excluye bolsas del contador'
   } finally {f.dom.window.close();}
 });
 
+test('checkout conserva la bolsa pero no avanza si falla la verificación de bodega', async () => {
+  let stockOK = false;
+  const f = await fixture([merch(), bag(2)], {
+    onWindow(w) { w.StoreLocationStock = { checkoutAllowed: async () => stockOK }; },
+  });
+  try {
+    f.checkout();
+    await tick();
+    assert.equal(f.navigations.length, 0);
+    assert.equal(f.items().find(item => item.variant_id === 999).quantity, 2);
+    stockOK = true;
+    f.checkout();
+    await tick();
+    assert.equal(f.navigations.length, 1);
+  } finally { f.dom.window.close(); }
+});
+
 test('llamadas concurrentes esperan la misma sincronización, sin resolver antes de Shopify', async () => {
   const f = await fixture([merch(), bag(2)]);
   try {

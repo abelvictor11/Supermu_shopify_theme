@@ -47,7 +47,7 @@
 {%- if settings.plastic_bag_fee_enabled and item.product.handle == plastic_bag_handle -%}
   {%- assign is_plastic_bag = true -%}
 {%- endif -%}
-<div class="product-cart mb-20{% if is_plastic_bag %} product-cart--plastic-bag{% endif %}" data-js-product data-product-variant-id="{{ id }}" data-product-cart-line="{{ forloop.index }}"{% if is_plastic_bag %} data-plastic-bag-line{% endif %}>
+<div class="product-cart mb-20{% if is_plastic_bag %} product-cart--plastic-bag{% endif %}" data-js-product data-product-variant-id="{{ id }}" data-product-cart-line="{{ forloop.index }}"{% if is_plastic_bag %} data-plastic-bag-line{% else %} data-location-stock-line="{{ item.key | escape }}"{% endif %}>
   <div class="d-flex flex-row align-items-center">
     <div class="product-cart__image mr-15">
       {% render 'product-get-images', url: url, image: image, image_size: image_size, title: title, disable_lazyload: disable_lazyload %}
