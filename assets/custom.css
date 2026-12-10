@@ -1347,6 +1347,12 @@ product-item.product-collection {
 .header__content--sticky .container {
     justify-content: right !important;
 }
+@media (min-width: 1025px) {
+    /* Keep the type-6 category row centered without moving search or mobile. */
+    .header--type-6 .header__content--sticky .header__line-bottom > .container {
+        justify-content: center !important;
+    }
+}
 .custom-pum {
   font-size: 14px;
   color: #555;
