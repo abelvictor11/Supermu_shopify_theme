@@ -244,6 +244,11 @@
       scheduleTimer = setTimeout(reconcile, 200);
     }
 
+    function verifyWarehouse(valid) {
+      if (!valid || !window.StoreLocationStock) return valid;
+      return window.StoreLocationStock.checkoutAllowed().catch(function () { return false; });
+    }
+
     // Cambios de carrito hechos por el tema:
     document.addEventListener('cart:updated', schedule);
     document.addEventListener('theme:cart::added', schedule);
@@ -308,7 +313,7 @@
       }
       var note = form.querySelector('[name="note"]');
       var noteValue = note && note.value;
-      reconcile().then(function (valid) {
+      reconcile().then(verifyWarehouse).then(function (valid) {
         checkingOut = false;
         if (!valid) return;
         // Si otro proceso reemplazó el form, pedir un nuevo intento: no
@@ -339,7 +344,7 @@
       event.stopImmediatePropagation();
       if (checkingOut) return;
       checkingOut = true;
-      reconcile().then(function (valid) {
+      reconcile().then(verifyWarehouse).then(function (valid) {
         checkingOut = false;
         if (!valid || !link.isConnected) return;
         approvedLinks.add(link);

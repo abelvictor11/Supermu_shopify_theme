@@ -92,7 +92,7 @@
                       {% assign has_cart_discount = true %}
                     {% endif %}
 
-                    <div class="py-20 border-bottom" data-line="{{ forloop.index }}">
+                    <div class="py-20 border-bottom" data-line="{{ forloop.index }}"{% unless is_plastic_bag %} data-location-stock-line="{{ item.key | escape }}"{% endunless %}>
                       <div class="row align-items-center">
                         <div class="col-sm-5 col-lg-4 col-xl-6 d-flex align-items-center">
                           {%- unless is_plastic_bag -%}

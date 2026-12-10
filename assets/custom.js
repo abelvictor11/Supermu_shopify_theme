@@ -166,6 +166,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Función para agregar/actualizar producto en el carrito
     async function updateCart(variantId, quantity, accionesContainer) {
+        if (window.StoreLocationStock && !window.StoreLocationStock.canAdd(String(variantId), quantity)) return false;
         console.log('[Instant Cart] Adding to cart:', variantId, 'qty:', quantity);
         try {
             const formData = {
@@ -232,6 +233,7 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Función para cambiar cantidad en el carrito
     async function changeCartQuantity(variantId, newQuantity, accionesContainer) {
+        if (window.StoreLocationStock && !window.StoreLocationStock.canSetCardQuantity(String(variantId), newQuantity)) return false;
         console.log('[Instant Cart] Changing quantity:', variantId, 'new qty:', newQuantity);
         try {
             const response = await fetch('/cart/change.js', {
