@@ -1,4 +1,4 @@
-# Bolsa: mínimo de dos — verificación del 9 de diciembre de 2026
+# Bolsa y contador — verificación del 10 de diciembre de 2026
 
 ## Regla vigente de esta entrega
 
@@ -8,7 +8,7 @@ Sin unidades de mercancía: **0 bolsas**. Con mercancía:
 bolsas = max(2, min(ceil(subtotal_original / bloque), ceil(unidades / capacidad)))
 ```
 
-Defaults: bloque COP 40.000, capacidad 4 unidades. No se suman dos bolsas
+Defaults: bloque COP 40.000, capacidad 2 unidades. No se suman dos bolsas
 adicionales al resultado anterior. La bolsa no participa en valor ni unidades.
 Se conserva el subtotal original, anterior a descuentos, y el precio del producto
 de bolsa configurado; este ajuste no cambia precios ni descuentos del catálogo.
@@ -17,10 +17,11 @@ de bolsa configurado; este ajuste no cambia precios ni descuentos del catálogo.
 |---|---:|---:|
 | Vacío / solo bolsas | 0 | 0 |
 | 1 unidad, incluso gratuita | 0–200.000 | 2 |
-| 8 unidades | 80.000 | 2 |
-| 9 unidades | 80.000 | 2 |
-| 8 unidades | 80.001 | 2 |
-| 9 unidades | 80.001 | 3 |
+| 4 unidades | 160.000 | 2 |
+| 5 unidades | 122.720 | 3 |
+| 5 unidades | 80.000 | 2 |
+| 5 unidades | 80.001 | 3 |
+| 8 unidades | 160.000 | 4 |
 | 13 unidades | 120.001 | 4 |
 
 Parámetros numéricos no positivos o no finitos usan los defaults seguros.
@@ -41,7 +42,14 @@ El switch de desactivación sigue siendo respetado.
   antes del cálculo. El POST de checkout no vuelve a mandar `updates[]` obsoletos.
 - Peticiones propias y espera de mutaciones externas tienen un timeout de 10 s,
   para que un error de red no deje el pago bloqueado indefinidamente.
-- Contador del header excluye bolsas. Carrito y drawer explican el mínimo.
+- `CartViewer.updateCounter()` es el único publicador del contador; reutiliza
+  `PlasticBagCart.getMerchandiseCount()` y consulta nodos actuales del header,
+  incluidas copias sticky/mobile insertadas después de inicializar el carrito.
+- `CartData` valida HTTP y estructura antes de reemplazar datos válidos. Un error
+  no convierte el carrito en vacío; lecturas antiguas no pisan respuestas nuevas.
+- Instant Cart y la bolsa usan ese mismo publicador, no `item_count` con bolsas.
+  Solo un carrito válido con `items: []` publica cero. Carrito y drawer explican
+  el mínimo de dos bolsas.
 
 ## Evidencia y límites de la revisión
 
@@ -55,11 +63,21 @@ ARROZ ROA 2500G de COP 10.500 añadió una bolsa de COP 200. Al eliminar el arro
 se eliminó la bolsa. El carrito se devolvió a su estado vacío; no se creó pedido.
 Esta prueba confirma la línea base, no el despliegue de esta rama.
 
-Pruebas automatizadas: `node --test tests/plastic-bag*.test.js` (47 pruebas) y `npm test`
-(185 pruebas aprobadas). Ambos módulos pasan `node --check`; los dos snippets
-pasan parseo Liquid y `git diff --check` no detecta errores.
-Las pruebas de sincronización ejecutan el script real y simulan únicamente la
-frontera HTTP/cart viewer; no sustituyen QA con el tema desplegado.
+El reporte del 10 de diciembre corresponde a producción, no a staging. Para
+cinco unidades con subtotal original COP122.720 (COP122.920 incluía una bolsa
+anterior de COP200), corresponden tres bolsas; el header debe seguir mostrando
+cinco productos. Se reprodujo el contador cero con la versión publicada:
+una respuesta HTTP400 se guardaba como carrito, sin `items`, y el contador la
+interpretaba como vacío. Otros publicadores sumaban bolsas y provocaban saltos.
+
+Pruebas: `npm test`, `node --test tests/cart-state-counter.test.js
+tests/plastic-bag*.test.js`, `node --check` de los JS modificados y parseo de
+ambos snippets. Los resultados exactos se registran en cada PR, porque las suites
+de main y staging tienen diferentes pruebas ajenas a este ajuste.
+Las pruebas ejecutan módulos reales y CartData/CartViewer con jsdom; simulan
+HTTP y render de carrito. Incluyen corrección 1→3 y 16→3 bolsas, errores HTTP,
+respuesta fuera de orden y contadores normal/sticky/mobile. No sustituyen QA
+con el tema desplegado ni alteran el carrito de clientes en producción.
 
 **No hay garantía de cobro obligatorio en servidor.** La consulta Admin de
 `validations` en staging devolvió cero reglas. El tema no puede proteger acceso
@@ -70,10 +88,11 @@ sea realmente ineludible. Ver documentación oficial:
 
 ## Compuerta de producción
 
-No fusionar staging completo: `main` no contiene todavía los módulos de bolsa
-en el momento de esta revisión. Su promoción requiere un PR dedicado que incluya
-la integración original (carga de assets, configuración, presentación y contador),
-no únicamente estos dos JS ni cambios ajenos de calendario/header/cobertura.
+No fusionar staging completo: `main` ya contiene la integración original de bolsa.
+El arreglo de main va en una rama dedicada basada en main, conservando su
+selector de producto, límites por tags, correcciones Liquid y ocultación de
+productos Bolsa. No se copian configuraciones de tienda ni cambios ajenos de
+calendario/header/cobertura desde staging.
 Además, `.github/workflows/sync-staging.yml` fuerza la copia de `main` a staging
 tras un push a main: coordinar esa promoción para no perder trabajo exclusivo de
 staging. Este ajuste no modifica ese workflow.

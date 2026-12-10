@@ -94,8 +94,7 @@
       });
     }
 
-    // IMPORTANTE: /cart/change.js exige el id como STRING de dígitos (o line key);
-    // un id numérico devuelve 400 y el cambio falla en silencio. add.js sí acepta número.
+    // Usar strings y, para líneas existentes, su key para no confundir duplicados.
     var variantIdStr = String(cfg.variantId);
 
     function request(path, payload) {
@@ -115,10 +114,18 @@
       }).finally(function () { clearTimeout(timer); });
     }
 
-    function readCart() {
+    function readCart(retries) {
+      retries = retries == null ? 2 : retries;
+      var version = theme.Cart.beginDataRequest();
       return request('.js').then(function (data) {
           if (!data || !Array.isArray(data.items)) throw new Error('Respuesta de carrito inválida');
-          theme.Cart.setCurrentData(data);
+          // Una lectura supersedida no es evidencia para autorizar el pago.
+          // Releer de Shopify; nunca sustituirla por la caché del controlador.
+          if (version !== theme.Cart.dataRequestVersion) {
+            if (retries > 0) return readCart(retries - 1);
+            throw new Error('El carrito cambió durante la verificación; reintenta');
+          }
+          theme.Cart.setCurrentData(data, version);
           return data;
         });
     }
@@ -212,7 +219,7 @@
             }
           });
         }).then(function () {
-          updateCounters();
+          if (typeof theme.Cart.updateCounter === 'function') theme.Cart.updateCounter();
           return queued || pendingMutations > 0 ? drain() : true;
         });
       }
@@ -231,41 +238,17 @@
       return running;
     }
 
-    // El contador del header no debe incluir la bolsa. El tema lo pone en
-    // item_count (con bolsa) en cada update Ajax; aquí lo corregimos.
-    function updateCounters() {
-      if (!theme.Cart || !theme.Cart.currentData) return;
-      var items = theme.Cart.currentData.items || [];
-      var count = Bag.getMerchandiseCount(items, cfg);
-      var deskText = (window.theme && theme.strings && theme.strings.header &&
-        theme.strings.header.cart_count_desktop)
-        ? theme.strings.header.cart_count_desktop.replace('{{ count }}', count)
-        : String(count);
-      document.querySelectorAll('[data-js-cart-count-desktop]').forEach(function (el) {
-        el.setAttribute('data-js-cart-count-desktop', count);
-        el.innerHTML = deskText;
-      });
-      document.querySelectorAll('[data-js-cart-count-mobile]').forEach(function (el) {
-        el.setAttribute('data-js-cart-count-mobile', count);
-        el.textContent = String(count);
-      });
-    }
-
     var scheduleTimer;
     function schedule() {
       clearTimeout(scheduleTimer);
       scheduleTimer = setTimeout(reconcile, 200);
     }
 
-    // Corregir el contador también justo después de los eventos del tema
-    // (su handler lo pone con bolsa antes de que corra reconcile).
-    var scheduleCounter = function () { setTimeout(updateCounters, 250); };
-
     // Cambios de carrito hechos por el tema:
-    document.addEventListener('cart:updated', function () { schedule(); scheduleCounter(); });
-    document.addEventListener('theme:cart::added', function () { schedule(); scheduleCounter(); });
-    document.addEventListener('theme:cart::removed', function () { schedule(); scheduleCounter(); });
-    document.addEventListener('theme:cart::quantity-changed', function () { schedule(); scheduleCounter(); });
+    document.addEventListener('cart:updated', schedule);
+    document.addEventListener('theme:cart::added', schedule);
+    document.addEventListener('theme:cart::removed', schedule);
+    document.addEventListener('theme:cart::quantity-changed', schedule);
 
     // Respaldo: no todos los caminos que mutan el carrito disparan los eventos
     // de arriba (apps, scripts, rutas del tema), y la bolsa quedaba desfasada
@@ -288,7 +271,6 @@
         pendingMutations--;
         if (pendingMutations === 0) mutationWaiters.splice(0).forEach(function (resolve) { resolve(); });
         schedule();
-        scheduleCounter();
       }
       if (tracked) promise.then(settled, settled);
       return promise;

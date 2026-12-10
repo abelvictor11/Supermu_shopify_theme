@@ -3157,6 +3157,7 @@
           this.rootURL = window.langify && window.langify.locale.root_url != '/' ? window.langify.locale.root_url + '/cart' : theme.routes.cart_url;
           this.currentData = {};
           this.hasData = false;
+          this.dataRequestVersion = 0;
   
           if(theme.loadedCartData) this.setCurrentData(theme.loadedCartData);
   
@@ -3168,20 +3169,37 @@
           });
       }
   
-      setCurrentData(data) {
+      beginDataRequest() {
+          return ++this.dataRequestVersion;
+      }
+
+      setCurrentData(data, requestVersion) {
+          if(!data || !Array.isArray(data.items)) return this.currentData;
+          if(requestVersion !== undefined && requestVersion !== this.dataRequestVersion) return this.currentData;
+          if(requestVersion === undefined) this.beginDataRequest();
           this.currentData = data;
           localStorage.setItem('cartCurrentData', JSON.stringify(this.currentData));
           this.hasData = true;
+          if(typeof this.updateCounter === 'function') this.updateCounter();
           return this.currentData;
+      }
+
+      readCartResponse(response) {
+          if(!response.ok) return Promise.reject(new Error('Cart HTTP ' + response.status));
+          return response.json().then(data => {
+              if(!data || !Array.isArray(data.items)) throw new Error('Invalid cart response');
+              return data;
+          });
       }
   
       updateData(parentResponse) {
           var _ = this;
+          const requestVersion = this.beginDataRequest();
   
-          return fetch(`${this.rootURL}.js`)
-              .then(response => response.json())
+          return fetch(`${this.rootURL}.js`, {cache: 'no-store'})
+              .then(response => this.readCartResponse(response))
               .then(data => {
-                  _.setCurrentData(data);
+                  _.setCurrentData(data, requestVersion);
                   return parentResponse;
               })
               .catch(error => console.error('Error:', error));
@@ -3212,6 +3230,7 @@
       }
   
       changeItemById(id, quantity) {
+          const requestVersion = this.beginDataRequest();
           const requestParams = {
               method: 'POST',
               headers: {
@@ -3221,12 +3240,13 @@
           };
   
           return fetch(`${this.rootURL}/change.js`, requestParams)
-              .then(response => response.json())
-              .then(data => this.setCurrentData(data))
+              .then(response => this.readCartResponse(response))
+              .then(data => this.setCurrentData(data, requestVersion))
               .catch(error => console.error('Error:', error));
       }
   
       changeItemByLine(line, quantity) {
+          const requestVersion = this.beginDataRequest();
           const requestParams = {
               method: 'POST',
               headers: {
@@ -3236,8 +3256,8 @@
           };
   
           return fetch(`${this.rootURL}/change.js`, requestParams)
-              .then(response => response.json())
-              .then(data => this.setCurrentData(data))
+              .then(response => this.readCartResponse(response))
+              .then(data => this.setCurrentData(data, requestVersion))
               .catch(error => console.error('Error:', error));
       }
       
@@ -3293,12 +3313,24 @@
       }
   
       updateCounter() {
-          const count = this.currentData.item_count;
-          
-          if(count === undefined) return;
-          
-          this.$counterDesktop.attr('data-js-cart-count-desktop', count).html(theme.strings.header.cart_count_desktop.replace('{{ count }}', count));
-          this.$counterMobile.attr('data-js-cart-count-mobile', count).html(count);
+          const data = this.currentData;
+          if(!data || !Array.isArray(data.items)) return;
+          const config = theme.plasticBag;
+          // Keep the server-rendered badge until the bag policy is available.
+          if(config && config.enabled && !window.PlasticBagCart) return;
+          const count = window.PlasticBagCart
+              ? window.PlasticBagCart.getMerchandiseCount(data.items, config)
+              : data.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+          const text = theme.strings.header.cart_count_desktop.replace('{{ count }}', count);
+          // Query live nodes: sticky copies may be inserted after construction.
+          document.querySelectorAll('[data-js-cart-count-desktop]').forEach(el => {
+              el.setAttribute('data-js-cart-count-desktop', count);
+              el.innerHTML = text;
+          });
+          document.querySelectorAll('[data-js-cart-count-mobile]').forEach(el => {
+              el.setAttribute('data-js-cart-count-mobile', count);
+              el.textContent = String(count);
+          });
       }
   
       updateCartPopupContent() {

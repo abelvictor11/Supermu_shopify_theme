@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { JSDOM } = require('jsdom');
 const Bag = require('../assets/plastic-bag-cart');
+const cartController = require('./helpers/cart-controller-fixture');
 const code = fs.readFileSync(require.resolve('../assets/plastic-bag-sync.js'), 'utf8');
 const merch = (quantity = 1, price = 1000000) => ({product_id: 1, variant_id: 10, key: 'merch', quantity, original_line_price: price});
 const bag = (quantity, key = 'bag') => ({product_id: 99, variant_id: 999, key, quantity, original_line_price: quantity * 20000});
@@ -20,16 +21,16 @@ async function fixture(items, options = {}) {
   const writes = [], errors = [], navigations = [], submissions = [];
   w.console.error = (...args) => errors.push(args);
   w.PlasticBagCart = Bag;
-  w.theme = {plasticBag: {enabled: true, variantId: 999, productId: 99, blockSize: 4000000, unitsPerBag: 4, ...options.config}, Cart: {
-    rootURL: '/es/cart', updateData() {}, setCurrentData(data) {this.currentData = data;}, updateCart() {
+  w.theme = {routes:{cart_url:'/es/cart'},strings:{header:{cart_count_desktop:'Carro ({{ count }})'}},plasticBag: {enabled: true, variantId: 999, productId: 99, blockSize: 4000000, unitsPerBag: 2, ...options.config}};
+  w.theme.Cart = cartController(w);
+  w.theme.Cart.updateCart = function () {
       if (options.stallRender) return new Promise(() => {});
       if (options.replaceForm) {
         const form = w.document.querySelector('form');
         form.replaceWith(form.cloneNode(true));
       }
       return Promise.resolve();
-    }
-  }};
+  };
   w.fetch = async (url, init = {}) => {
     const path = new URL(typeof url === 'string' ? url : url.url, w.location.href).pathname;
     if (path === '/es/cart.js') return {ok: true, json: async () => options.invalidCart ? {status: 500} : ({items: structuredClone(current)})};
@@ -101,6 +102,53 @@ test('llamadas concurrentes esperan la misma sincronización, sin resolver antes
     release();
     await Promise.all([first, second]);
     assert.equal(f.items().find(item => item.variant_id === 999).quantity, 2);
+  } finally {f.dom.window.close();}
+});
+
+for (const previousBags of [1, 16]) {
+  test(`cinco productos por COP122.720 corrigen ${previousBags} bolsas a tres sin alterar el contador`, async () => {
+    const f = await fixture([merch(5, 12272000), bag(previousBags)]);
+    try {
+      assert.equal(f.items().find(item => item.variant_id === 999).quantity, 3);
+      assert.equal(f.items().find(item => item.variant_id === 10).quantity, 5);
+      assert.equal(f.w.document.querySelector('[data-js-cart-count-mobile]').textContent, '5');
+      assert.equal(await f.w.PlasticBagSync.reconcile(), true);
+    } finally { f.dom.window.close(); }
+  });
+}
+
+test('si Shopify rechaza corregir bolsas conserva cinco productos en el header y bloquea checkout', async () => {
+  const f = await fixture([merch(5, 12272000), bag(1)], {failWrites: true});
+  try {
+    assert.equal(f.w.document.querySelector('[data-js-cart-count-mobile]').textContent, '5');
+    f.checkout();
+    await tick();
+    assert.equal(f.navigations.length, 0);
+    assert.equal(f.w.document.querySelector('[data-js-cart-count-mobile]').textContent, '5');
+    assert.equal(f.items().find(item => item.variant_id === 999).quantity, 1);
+  } finally { f.dom.window.close(); }
+});
+
+test('checkout no valida una caché vieja cuando otra lectura se adelanta a su verificación', async () => {
+  const f = await fixture([merch(), bag(2)]);
+  try {
+    f.items()[0].quantity = 13;
+    f.items()[0].original_line_price = 13000000;
+    const fetch = f.w.fetch;
+    const reads = [];
+    f.w.fetch = (url, init) => String(url).endsWith('/cart.js') && reads.length < 2
+      ? new Promise(resolve => reads.push(resolve)) : fetch(url, init);
+    f.checkout();
+    await tick();
+    const background = f.w.theme.Cart.updateData();
+    assert.equal(reads.length, 2);
+    reads[0]({ok:true, json:async()=>({items:structuredClone(f.items())})});
+    await tick();
+    assert.equal(f.items().find(item => item.variant_id === 999).quantity, 4);
+    assert.equal(f.navigations.length, 1);
+    reads[1]({ok:true, json:async()=>({items:[merch(), bag(2)]})});
+    await background;
+    assert.equal(f.w.document.querySelector('[data-js-cart-count-mobile]').textContent, '13');
   } finally {f.dom.window.close();}
 });
 
