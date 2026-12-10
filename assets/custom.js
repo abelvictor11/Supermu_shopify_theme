@@ -251,20 +251,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 const cartResponse = await fetch('/cart.js');
                 const cart = await cartResponse.json();
                 
-                // Actualizar contador mobile
-                const cartCountMobile = document.querySelector('[data-js-cart-count-mobile]');
-                if (cartCountMobile) {
-                    cartCountMobile.textContent = cart.item_count;
-                    cartCountMobile.setAttribute('data-js-cart-count-mobile', cart.item_count);
-                }
+                // Actualizar contador mobile (TODOS: header normal + clon del sticky header)
+                document.querySelectorAll('[data-js-cart-count-mobile]').forEach(function (el) {
+                    el.textContent = cart.item_count;
+                    el.setAttribute('data-js-cart-count-mobile', cart.item_count);
+                });
                 
-                // Actualizar contador desktop
-                const cartCountDesktop = document.querySelector('[data-js-cart-count-desktop]');
-                if (cartCountDesktop) {
-                    const countText = cartCountDesktop.textContent.replace(/\d+/, cart.item_count);
-                    cartCountDesktop.textContent = countText;
-                    cartCountDesktop.setAttribute('data-js-cart-count-desktop', cart.item_count);
-                }
+                // Actualizar contador desktop (TODOS: header normal + clon del sticky header)
+                document.querySelectorAll('[data-js-cart-count-desktop]').forEach(function (el) {
+                    el.textContent = el.textContent.replace(/\d+/, cart.item_count);
+                    el.setAttribute('data-js-cart-count-desktop', cart.item_count);
+                });
                 
                 // Disparar evento de actualización del carrito para otros scripts del tema
                 document.dispatchEvent(new CustomEvent('cart:updated', { 
@@ -320,20 +317,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 const cartResponse = await fetch('/cart.js');
                 const cart = await cartResponse.json();
                 
-                // Actualizar contador mobile
-                const cartCountMobile = document.querySelector('[data-js-cart-count-mobile]');
-                if (cartCountMobile) {
-                    cartCountMobile.textContent = cart.item_count;
-                    cartCountMobile.setAttribute('data-js-cart-count-mobile', cart.item_count);
-                }
+                // Actualizar contador mobile (TODOS: header normal + clon del sticky header)
+                document.querySelectorAll('[data-js-cart-count-mobile]').forEach(function (el) {
+                    el.textContent = cart.item_count;
+                    el.setAttribute('data-js-cart-count-mobile', cart.item_count);
+                });
                 
-                // Actualizar contador desktop
-                const cartCountDesktop = document.querySelector('[data-js-cart-count-desktop]');
-                if (cartCountDesktop) {
-                    const countText = cartCountDesktop.textContent.replace(/\d+/, cart.item_count);
-                    cartCountDesktop.textContent = countText;
-                    cartCountDesktop.setAttribute('data-js-cart-count-desktop', cart.item_count);
-                }
+                // Actualizar contador desktop (TODOS: header normal + clon del sticky header)
+                document.querySelectorAll('[data-js-cart-count-desktop]').forEach(function (el) {
+                    el.textContent = el.textContent.replace(/\d+/, cart.item_count);
+                    el.setAttribute('data-js-cart-count-desktop', cart.item_count);
+                });
                 
                 // Disparar evento de actualización del carrito
                 document.dispatchEvent(new CustomEvent('cart:updated', { 
