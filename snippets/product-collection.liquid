@@ -1,3 +1,5 @@
+{%- comment -%} Ocultar producto con tag 'Bolsa' (gestionado automáticamente) de los listados {%- endcomment -%}
+{%- unless product.tags contains 'Bolsa' -%}
 {% include 'global-variables' %}
 {%- if settings.product_format_pjpg -%}
     {%- assign image_format = 'pjpg' -%}
@@ -447,3 +449,4 @@
     {%- endif -%}
 </product-item>
 {% include 'product-res-variables-clear' %}
+{%- endunless -%}
