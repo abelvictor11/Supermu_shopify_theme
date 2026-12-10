@@ -7,8 +7,8 @@
  *
  * En cada cambio del carrito recalcula la cantidad esperada de bolsa con
  * `window.PlasticBagCart.getSyncAction()` y aplica add/change según haga falta.
- * Un lock (`busy`) evita reentradas; las mutaciones que hace aquí NO disparan
- * los eventos que escuchamos, así que no hay bucle.
+ * Una promesa compartida evita reentradas y checkout espera las mutaciones
+ * pendientes. Las peticiones propias se marcan para evitar bucles.
  *
  * Depende de: `assets/plastic-bag-cart.js` (window.PlasticBagCart) y de la
  * config emitida en `snippets/js-assets-loader.liquid` como `theme.plasticBag`.
@@ -40,93 +40,312 @@
 
   ready(function () {
     var cfg = (window.theme && theme.plasticBag) || null;
-    if (!cfg || !cfg.enabled || !cfg.variantId) {
-      return; // función desactivada o sin producto configurado
+    if (!cfg || !cfg.enabled) {
+      return;
     }
 
     var Bag = window.PlasticBagCart;
-    var busy = false;
+    var running = null;
     var queued = false;
+    var pendingMutations = 0;
+    var mutationWaiters = [];
+    var checkoutSelector = '[name="checkout"], a[href*="/checkout"]';
+    var approvedForms = new WeakSet();
+    var approvedLinks = new WeakSet();
+    var checkingOut = false;
+    var pendingEdits = null;
 
-    function applyAction(action) {
+    function status(message, failed) {
+      document.querySelectorAll(checkoutSelector).forEach(function (control) {
+        var container = control.form || control.parentElement;
+        var notice = container.querySelector('[data-plastic-bag-status]');
+        if (!notice && message) {
+          notice = document.createElement('div');
+          notice.setAttribute('data-plastic-bag-status', '');
+          notice.setAttribute('role', 'status');
+          notice.setAttribute('aria-live', 'polite');
+          notice.className = 'small my-10';
+          control.parentElement.insertBefore(notice, control);
+        }
+        if (notice) {
+          notice.textContent = message;
+          notice.hidden = !message;
+          if (failed) {
+            var retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'btn-link ml-10';
+            retry.textContent = 'Reintentar';
+            retry.addEventListener('click', reconcile);
+            notice.appendChild(retry);
+          }
+        }
+        control.setAttribute('aria-busy', message && !failed ? 'true' : 'false');
+      });
+    }
+
+    function waitForMutations() {
+      return pendingMutations === 0 ? Promise.resolve() : new Promise(function (resolve, reject) {
+        var done = function () { clearTimeout(timer); resolve(); };
+        var timer = setTimeout(function () {
+          mutationWaiters = mutationWaiters.filter(function (waiter) { return waiter !== done; });
+          reject(new Error('Una actualización de mercancía no terminó a tiempo'));
+        }, 10000);
+        mutationWaiters.push(done);
+      });
+    }
+
+    // Usar strings y, para líneas existentes, su key para no confundir duplicados.
+    var variantIdStr = String(cfg.variantId);
+
+    function request(path, payload) {
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, 10000);
+      return fetch(theme.Cart.rootURL + path, {
+        method: payload ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', 'X-Plastic-Bag-Sync': '1' },
+        body: payload ? JSON.stringify(payload) : undefined,
+        cache: 'no-store',
+        signal: controller.signal
+      }).then(function (response) {
+        if (!response.ok) return response.text().then(function (message) {
+          throw new Error('Shopify HTTP ' + response.status + ': ' + message);
+        });
+        return response.json();
+      }).finally(function () { clearTimeout(timer); });
+    }
+
+    function readCart(retries) {
+      retries = retries == null ? 2 : retries;
+      var version = theme.Cart.beginDataRequest();
+      return request('.js').then(function (data) {
+          if (!data || !Array.isArray(data.items)) throw new Error('Respuesta de carrito inválida');
+          // Una lectura supersedida no es evidencia para autorizar el pago.
+          // Releer de Shopify; nunca sustituirla por la caché del controlador.
+          if (version !== theme.Cart.dataRequestVersion) {
+            if (retries > 0) return readCart(retries - 1);
+            throw new Error('El carrito cambió durante la verificación; reintenta');
+          }
+          theme.Cart.setCurrentData(data, version);
+          return data;
+        });
+    }
+
+    function applyAction(action, items) {
       if (action.op === 'add') {
-        return theme.Cart.addItems([{ id: cfg.variantId, quantity: action.quantity }]);
+        return request('/add.js', { items: [{ id: variantIdStr, quantity: action.quantity }] });
       }
+      var lines = items.filter(function (item) { return Bag.isBagItem(item, cfg); });
       if (action.op === 'update' || action.op === 'remove') {
-        return theme.Cart.changeItemById(cfg.variantId, action.quantity);
+        return request('/change.js', { id: lines[0].key || variantIdStr, quantity: action.quantity });
       }
       if (action.op === 'reset') {
-        // Caso raro (líneas duplicadas): limpiar y volver a fijar.
-        return theme.Cart.changeItemById(cfg.variantId, 0).then(function () {
-          if (action.quantity > 0) {
-            return theme.Cart.addItems([{ id: cfg.variantId, quantity: action.quantity }]);
-          }
+        return lines.reduce(function (previous, line) {
+          return previous.then(function () {
+            return request('/change.js', { id: line.key || variantIdStr, quantity: 0 });
+          });
+        }, Promise.resolve()).then(function () {
+          return action.quantity > 0
+            ? request('/add.js', { items: [{ id: variantIdStr, quantity: action.quantity }] })
+            : null;
         });
       }
       return Promise.resolve();
     }
 
-    function reconcile() {
-      if (busy) { queued = true; return; }
-      busy = true;
+    function cartReady() {
+      return window.theme && theme.Cart &&
+        typeof theme.Cart.updateData === 'function' &&
+        typeof theme.Cart.updateCart === 'function';
+    }
 
-      return Promise.resolve(theme.Cart.updateData())
-        .then(function () {
-          var items = (theme.Cart.currentData && theme.Cart.currentData.items) || [];
+    // Las cantidades del carrito principal no se guardan al escribir. Usar
+    // claves de línea, nunca índices que cambian al añadir/quitar la bolsa.
+    function persistEdits(edits) {
+      return edits.reduce(function (previous, edit) {
+        return previous.then(function () {
+          return readCart().then(function (cart) {
+            var item = cart.items.find(function (item) { return item.key === edit.key; });
+            if (!item || Bag.isBagItem(item, cfg)) throw new Error('El carrito cambió; revisa las cantidades');
+            if (item.quantity === edit.quantity) return;
+            return request('/change.js', {id: edit.key, quantity: edit.quantity});
+          });
+        });
+      }, Promise.resolve());
+    }
+
+    function reconcile() {
+      if (running) { queued = true; return running; }
+      status('Actualizando bolsas…', false);
+      var changed = false;
+      function ensureCorrect(retries) {
+        return readCart().then(function (cart) {
+          var items = cart.items || [];
           var action = Bag.getSyncAction(items, cfg);
-          if (action.op === 'none') return null;
-          return applyAction(action).then(function () {
-            return theme.Cart.updateCart();
-          }).then(function () {
-            // La página de carrito corrige su subtotal con este helper propio;
-            // tras un re-render Ajax hay que re-aplicarlo (no se re-ejecuta solo).
+          if (action.op === 'none') return;
+          if (retries === 0) throw new Error('Bolsa desajustada después de tres intentos');
+          changed = true;
+          return applyAction(action, items).then(function () {
+            return ensureCorrect(retries - 1);
+          });
+        });
+      }
+      function drain() {
+        queued = false;
+        if (!cartReady() || !window.PlasticBagCart || !cfg.variantId) {
+          throw new Error('Configuración de bolsa o carrito no disponible');
+        }
+        Bag = window.PlasticBagCart;
+        return waitForMutations().then(function () {
+          if (!pendingEdits) return;
+          var edits = pendingEdits;
+          pendingEdits = null;
+          changed = true;
+          return persistEdits(edits);
+        }).then(function () { return ensureCorrect(3); }).then(function () {
+          if (!changed) return;
+          changed = false;
+          // No sustituir el formulario durante su validación: perdería los
+          // listeners de términos/apps ligados a ese nodo.
+          if (checkingOut) return;
+          var timer;
+          return Promise.race([
+            theme.Cart.updateCart(),
+            new Promise(function (resolve, reject) {
+              timer = setTimeout(function () { reject(new Error('Render de carrito agotó el tiempo')); }, 10000);
+            })
+          ]).finally(function () { clearTimeout(timer); }).then(function () {
             if (typeof window.updateCartSubtotal === 'function') {
-              try { window.updateCartSubtotal(); } catch (e) {}
+              try { window.updateCartSubtotal(); } catch (error) {}
             }
           });
-        })
-        .catch(function (error) {
-          if (window.console) console.error('[PlasticBag] error de sincronización:', error);
-        })
-        .then(function () {
-          busy = false;
-          updateCounters();
-          if (queued) { queued = false; reconcile(); }
+        }).then(function () {
+          if (typeof theme.Cart.updateCounter === 'function') theme.Cart.updateCounter();
+          return queued || pendingMutations > 0 ? drain() : true;
         });
+      }
+      running = Promise.resolve().then(drain)
+        .then(function () { status('', false); return true; })
+        .catch(function (error) {
+          pendingEdits = null;
+          if (window.console) console.error('[PlasticBag] error de sincronización:', error);
+          status('No pudimos actualizar las bolsas. Intenta nuevamente antes de pagar.', true);
+          return false;
+        })
+        .then(function (valid) {
+          running = null;
+          return valid;
+        });
+      return running;
     }
 
-    // El contador del header no debe incluir la bolsa. El tema lo pone en
-    // item_count (con bolsa) en cada update Ajax; aquí lo corregimos.
-    function updateCounters() {
-      if (!theme.Cart || !theme.Cart.currentData) return;
-      var items = theme.Cart.currentData.items || [];
-      var count = Bag.getMerchandiseCount(items, cfg);
-      var deskText = (window.theme && theme.strings && theme.strings.header &&
-        theme.strings.header.cart_count_desktop)
-        ? theme.strings.header.cart_count_desktop.replace('{{ count }}', count)
-        : String(count);
-      document.querySelectorAll('[data-js-cart-count-desktop]').forEach(function (el) {
-        el.setAttribute('data-js-cart-count-desktop', count);
-        el.innerHTML = deskText;
-      });
-      document.querySelectorAll('[data-js-cart-count-mobile]').forEach(function (el) {
-        el.setAttribute('data-js-cart-count-mobile', count);
-        el.textContent = String(count);
-      });
+    var scheduleTimer;
+    function schedule() {
+      clearTimeout(scheduleTimer);
+      scheduleTimer = setTimeout(reconcile, 200);
     }
-
-    var schedule = (window.theme && typeof theme.debounce === 'function')
-      ? theme.debounce(reconcile, 200)
-      : function () { setTimeout(reconcile, 200); };
-
-    // Corregir el contador también justo después de los eventos del tema
-    // (su handler lo pone con bolsa antes de que corra reconcile).
-    var scheduleCounter = function () { setTimeout(updateCounters, 250); };
 
     // Cambios de carrito hechos por el tema:
-    document.addEventListener('cart:updated', function () { schedule(); scheduleCounter(); });
-    document.addEventListener('theme:cart::added', function () { schedule(); scheduleCounter(); });
-    document.addEventListener('theme:cart::removed', function () { schedule(); scheduleCounter(); });
+    document.addEventListener('cart:updated', schedule);
+    document.addEventListener('theme:cart::added', schedule);
+    document.addEventListener('theme:cart::removed', schedule);
+    document.addEventListener('theme:cart::quantity-changed', schedule);
+
+    // Respaldo: no todos los caminos que mutan el carrito disparan los eventos
+    // de arriba (apps, scripts, rutas del tema), y la bolsa quedaba desfasada
+    // hasta recargar. Reaccionamos a cualquier mutación exitosa vía fetch,
+    // excepto las nuestras (marcadas con X-Plastic-Bag-Sync).
+    var CART_MUTATION = /\/cart\/(add|change|update|clear)(\.js)?(\?|$)/;
+    var nativeFetch = window.fetch;
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      var headers = new Headers((init && init.headers) || (input && input.headers) || {});
+      var tracked = !headers.has('X-Plastic-Bag-Sync') && CART_MUTATION.test(url);
+      if (tracked) {
+        pendingMutations++;
+        if (running) queued = true;
+      }
+      var promise;
+      try { promise = nativeFetch.apply(this, arguments); }
+      catch (error) { if (tracked) settled(); throw error; }
+      function settled() {
+        pendingMutations--;
+        if (pendingMutations === 0) mutationWaiters.splice(0).forEach(function (resolve) { resolve(); });
+        schedule();
+      }
+      if (tracked) promise.then(settled, settled);
+      return promise;
+    };
+
+    // Revalidar siempre antes del checkout normal, también con Enter.
+    // requestSubmit conserva la validación y los listeners de otras apps.
+    document.addEventListener('submit', function (event) {
+      var form = event.target;
+      if (approvedForms.has(form)) { approvedForms.delete(form); return; }
+      var submitter = event.submitter;
+      if (event.defaultPrevented || !form.querySelector('[name="checkout"]') ||
+          (submitter && submitter.name !== 'checkout')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (checkingOut) return;
+      checkingOut = true;
+      var fields = Array.from(form.querySelectorAll('[name="updates[]"]:not([data-plastic-bag])')).filter(function (input) {
+        // El drawer contiene copias desktop y mobile de cada cantidad.
+        // Solo persistir la visible; la oculta puede conservar un valor viejo.
+        for (var element = input; element && element !== form; element = element.parentElement) {
+          if (getComputedStyle(element).display === 'none') return false;
+        }
+        return true;
+      });
+      pendingEdits = fields.length ? fields.map(function (input) {
+        return {key: input.getAttribute('data-cart-line-key'), quantity: Number(input.value)};
+      }) : null;
+      if (fields.some(function (input) { return input.value.trim() === '' || !input.checkValidity(); }) ||
+          (pendingEdits && pendingEdits.some(function (edit) { return !edit.key || !Number.isInteger(edit.quantity) || edit.quantity < 0; }))) {
+        pendingEdits = null;
+        checkingOut = false;
+        status('No pudimos guardar las cantidades. Revisa el carrito e intenta nuevamente.', true);
+        return;
+      }
+      var note = form.querySelector('[name="note"]');
+      var noteValue = note && note.value;
+      reconcile().then(function (valid) {
+        checkingOut = false;
+        if (!valid) return;
+        // Si otro proceso reemplazó el form, pedir un nuevo intento: no
+        // enviar automáticamente un nodo que perdió sus validadores.
+        var currentForm = form.isConnected ? form : null;
+        var button = currentForm && currentForm.querySelector('[name="checkout"]');
+        if (!button || button.disabled) return;
+        var currentNote = currentForm.querySelector('[name="note"]');
+        if (note && currentNote) currentNote.value = noteValue;
+        // Las cantidades ya están guardadas y verificadas: no reenviar un
+        // updates[] viejo (especialmente el de bolsa) en el POST de checkout.
+        var inputs = Array.from(currentForm.querySelectorAll('[name="updates[]"]:not(:disabled)'));
+        inputs.forEach(function (input) { input.disabled = true; });
+        approvedForms.add(currentForm);
+        try { currentForm.requestSubmit(button); }
+        finally {
+          approvedForms.delete(currentForm);
+          inputs.forEach(function (input) { input.disabled = false; });
+        }
+      });
+    }, true);
+
+    document.addEventListener('click', function (event) {
+      var link = event.target.closest('a[href]');
+      if (!link || link.origin !== window.location.origin || !/\/checkout\/?$/.test(link.pathname) || event.defaultPrevented) return;
+      if (approvedLinks.has(link)) { approvedLinks.delete(link); return; }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (checkingOut) return;
+      checkingOut = true;
+      reconcile().then(function (valid) {
+        checkingOut = false;
+        if (!valid || !link.isConnected) return;
+        approvedLinks.add(link);
+        try { link.click(); } finally { approvedLinks.delete(link); }
+      });
+    }, true);
 
     // Sincronización inicial: carrito que ya tenía productos sin bolsa, o cuya
     // cantidad quedó desfasada respecto a la fórmula.

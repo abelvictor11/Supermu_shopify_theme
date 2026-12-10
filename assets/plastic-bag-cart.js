@@ -3,7 +3,8 @@
  *
  * Regla: por cada bloque iniciado de `blockSize` del subtotal ORIGINAL de
  * mercancía (antes de descuentos, sin la bolsa) se cobra una bolsa a
- * `unitPrice`. `cantidad = subtotal == 0 ? 0 : ceil(subtotal / blockSize)`.
+ * `unitPrice`. Sin mercancía: 0 bolsas. Con mercancía:
+ * `cantidad = max(2, min(ceil(subtotal / blockSize), ceil(unidades / unitsPerBag)))`.
  *
  * Todos los montos se manejan en centavos (COP × 100), igual que el Ajax
  * Cart API de Shopify (`original_line_price`). Config por defecto:
@@ -73,19 +74,20 @@
 
   function getExpectedQuantity(items, config) {
     if (!config || !config.enabled) return 0;
+    var units = getMerchandiseCount(items, config);
+    if (units <= 0) return 0;
     var subtotal = getEligibleSubtotal(items, config);
-    if (subtotal <= 0) return 0;
-    var block = Number(config.blockSize) || 0;
-    if (block <= 0) return 0;
+    var block = Number(config.blockSize);
+    if (!Number.isFinite(block) || block <= 0) block = 4000000;
     // Bolsas por valor: un bloque iniciado de `block`.
     var byValue = Math.ceil(subtotal / block);
     // Tope por capacidad real: ~1 bolsa por cada `unitsPerBag` unidades de
     // mercancía. Evita que 1 producto caro pida muchas bolsas.
-    var unitsPerBag = Number(config.unitsPerBag) || 2;
-    var units = getMerchandiseCount(items, config);
+    var unitsPerBag = Number(config.unitsPerBag);
+    if (!Number.isFinite(unitsPerBag) || unitsPerBag < 1) unitsPerBag = 2;
     var byUnits = Math.ceil(units / unitsPerBag);
-    // La cantidad final es la MENOR de ambas (deben cumplirse a la vez).
-    return Math.min(byValue, byUnits);
+    // Dos bolsas mínimas; a partir de ahí deben cumplirse ambos criterios.
+    return Math.max(2, Math.min(byValue, byUnits));
   }
 
   // Estado observado de la(s) línea(s) de bolsa vs. lo esperado.
