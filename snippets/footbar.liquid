@@ -76,7 +76,7 @@
                     <div class="footbar-product__image mr-20 mr-lg-15">
                         <div data-js-product-image>
                             {%- capture image_id -%} data-image-id="{{ image.id }}"{%- endcapture -%}
-                            {% render 'rimage' with image: image size: image_size alt: title attr: image_id %}
+                            {% render 'rimage', image: image, size: image_size, alt: title, attr: image_id %}
                         </div>
                     </div>
                     <div class="d-flex flex-column py-4 mr-15">
@@ -94,7 +94,7 @@
                             {%- if settings.product_footbar_show_reviews -%}
                                 <div class="footbar-product__reviews d-none d-lg-block">
                                     {%- if settings.reviews_type == 'default' -%}
-                                        {% render 'product-get-review' with product: product hide_counter: settings.product_info_hide_reviews_counter %}
+                                        {% render 'product-get-review', product: product, hide_counter: settings.product_info_hide_reviews_counter %}
                                     {%- elsif settings.reviews_type == 'growave' and settings.app_growave_enable == true -%}
                                         {% capture the_snippet_review_avg %}{% render 'ssw-widget-avg-rate-listing', product: product %}{% endcapture %}
                                         {%- unless the_snippet_review_avg contains 'Liquid error' or product.metafields.ssw['review'].avg == 0 -%}
@@ -116,11 +116,11 @@
                     <div class="footbar-product__controls w-100 d-flex flex-column flex-lg-row align-items-lg-center py-4 ml-auto">
                         {%- if settings.product_footbar_show_options and settings.product_show_custom_options -%}
                             <div class="footbar-product__options{% if product.variants.size == 1 and product.variants.first.title contains 'Default' %} d-none{% endif %}{% if settings.product_footbar_options_type == 'default' %} d-lg-none{% endif %} py-4 ml-auto mx-lg-auto mr-lg-15">
-                                {% render 'product-get-variants' with product: product current_variant: current_variant show_options: settings.product_footbar_show_options show_custom_options: false %}
+                                {% render 'product-get-variants', product: product, current_variant: current_variant, show_options: settings.product_footbar_show_options, show_custom_options: false %}
                             </div>
                             {%- if settings.product_footbar_options_type == 'default' -%}
                                 <div class="footbar-product__options d-none d-lg-block py-4 mx-lg-auto mr-lg-15">
-                                    {% include 'product-get-options' with options_type: 3 select_dropdown_position: 'top' options_show_title: true trigger: 'footbar' %}
+                                    {% include 'product-get-options', options_type: 3, select_dropdown_position: 'top', options_show_title: true, trigger: 'footbar' %}
                                 </div>
                             {%- endif -%}
                         {%- endif -%}
@@ -128,7 +128,7 @@
                             {%- unless product.tags contains 'Bolsa' -%}
                             {%- if settings.product_footbar_show_quantity -%}
                                 <div class="footbar-product__quantity d-none d-lg-block ml-auto mr-15">
-                                    {% render 'product-get-quantity' with quantity_type: 2 quantity_connect: 'footbar' %}
+                                    {% render 'product-get-quantity', quantity_type: 2, quantity_connect: 'footbar' %}
                                 </div>
                             {%- endif -%}
                             {%- if settings.product_footbar_show_button_add_to_cart -%}
